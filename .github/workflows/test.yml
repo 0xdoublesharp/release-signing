@@ -1,0 +1,56 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Check style
+        run: |
+          pipx run ruff==0.11.5 check .
+          pipx run ruff==0.11.5 format --check .
+          shellcheck scripts/*.sh
+      - name: Run the tests
+        run: python3 -B -m unittest -v
+
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Run the tests
+        run: python3 -B -m unittest -v tests.test_macos
+
+      # Run the action itself, as an app's release would.
+      - name: Build an example
+        run: |
+          mkdir -p "$RUNNER_TEMP/unsigned/Example.app/Contents/MacOS"
+          cd "$RUNNER_TEMP/unsigned"
+          echo 'int main(void) { return 0; }' | clang -x c - -o example
+          tar -czf example.tar.gz example
+          mv example Example.app/Contents/MacOS/Example
+          echo '{"CFBundleIdentifier": "com.example.app", "CFBundleExecutable": "Example"}' |
+            plutil -convert xml1 -o Example.app/Contents/Info.plist -
+          echo '{"macos": {"teamId": "ABCDE12345", "bundleId": "com.example.app", "cli": {"example": "com.example.cli"}}}' \
+            > release-signing.json
+      - uses: ./macos
+        with:
+          app: ${{ runner.temp }}/unsigned/Example.app
+          dmg: Example.dmg
+          zip: Example.zip
+          cli: ${{ runner.temp }}/unsigned/example.tar.gz
+          settings: ${{ runner.temp }}/unsigned/release-signing.json
+          trial: "true"
+      - name: Check the signed files
+        run: ls -l signed/Example.dmg signed/Example.zip signed/example.tar.gz

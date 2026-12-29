@@ -1,0 +1,70 @@
+name: Sign a Mac release
+description: Sign, notarize, staple and check a Mac app and its command-line tools.
+
+inputs:
+  app:
+    description: The unsigned app, or the .dmg, .zip or .pkg that contains it.
+    default: ""
+  dmg:
+    description: File name for the signed disk image. Required with app.
+    default: ""
+  zip:
+    description: File name for a signed ZIP, if you also want one.
+    default: ""
+  cli:
+    description: .tar.gz files of command-line tools, one per line.
+    default: ""
+  output:
+    description: Folder for the signed files.
+    default: signed
+  settings:
+    description: Signing settings for this app.
+    default: release-signing.json
+  timeout:
+    description: How many minutes to wait for Apple.
+    default: "60"
+  trial:
+    description: Set to true to test packaging with a throwaway certificate and no secrets.
+    default: "false"
+  locket:
+    description: >-
+      Options for "locket ci exec" that say where to read the secrets.
+      Leave this empty to pass the secrets in env.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Sign the release
+      shell: bash
+      env:
+        TMPDIR: ${{ runner.temp }}
+        SIGNING_APP: ${{ inputs.app }}
+        SIGNING_DMG: ${{ inputs.dmg }}
+        SIGNING_ZIP: ${{ inputs.zip }}
+        SIGNING_CLI: ${{ inputs.cli }}
+        SIGNING_OUTPUT: ${{ inputs.output }}
+        SIGNING_SETTINGS: ${{ inputs.settings }}
+        SIGNING_TIMEOUT: ${{ inputs.timeout }}
+        SIGNING_TRIAL: ${{ inputs.trial }}
+        SIGNING_LOCKET: ${{ inputs.locket }}
+      run: |
+        shared=(--settings "$SIGNING_SETTINGS" --output "$SIGNING_OUTPUT" --timeout "$SIGNING_TIMEOUT")
+        options=()
+        [[ -z "$SIGNING_APP" ]] || options+=(--app "$SIGNING_APP")
+        [[ -z "$SIGNING_DMG" ]] || options+=(--dmg "$SIGNING_DMG")
+        [[ -z "$SIGNING_ZIP" ]] || options+=(--zip "$SIGNING_ZIP")
+        [[ "$SIGNING_TRIAL" != true ]] || options+=(--trial)
+        while IFS= read -r file; do
+          [[ -z "$file" ]] || options+=(--cli "$file")
+        done <<<"$SIGNING_CLI"
+        command=("$GITHUB_ACTION_PATH/../release-signing" macos "${shared[@]}" ${options[@]+"${options[@]}"})
+        # Apple's ticket only fits the files it checked, so finish those instead of signing again.
+        if [[ -f "$SIGNING_OUTPUT/unfinished/state.json" ]]; then
+          command=("$GITHUB_ACTION_PATH/../release-signing" macos-resume "${shared[@]}")
+        fi
+        if [[ -n "$SIGNING_LOCKET" ]]; then
+          read -r -d "" -a source <<<"$SIGNING_LOCKET" || true # Options can span lines.
+          command=(locket ci exec "${source[@]}" --all-profile-secrets -- "${command[@]}")
+        fi
+        exec "${command[@]}"

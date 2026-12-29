@@ -1,0 +1,10 @@
+[tool.ruff]
+line-length = 132
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = [
+  "UP006", "UP007", "UP035", "UP045", # Python 3.9 still runs this code on Macs.
+  "SIM117",                          # Nested blocks read better for the archive writer.
+]

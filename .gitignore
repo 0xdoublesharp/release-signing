@@ -1,0 +1,10 @@
+__pycache__/
+.ruff_cache/
+/signed/
+.DS_Store
+.local/
+locket.toml
+.env
+.env.*
+.locket.local
+.locketignore

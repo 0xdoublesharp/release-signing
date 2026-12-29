@@ -1,0 +1,20 @@
+{
+  "macos": {
+    "teamId": "ABCDE12345",
+    "bundleId": "com.example.app",
+    "entitlements": {
+      ".": "packaging/app.plist",
+      "Contents/Frameworks/*Helper*.app": "packaging/helper.plist"
+    },
+    "identifiers": {
+      "Contents/Resources/worker": "com.example.app.worker"
+    },
+    "cli": {
+      "example": "com.example.cli"
+    }
+  },
+  "android": {
+    "package": "com.example.app",
+    "certificateSha256": "5F:2B:0C:…"
+  }
+}
