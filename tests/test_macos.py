@@ -115,7 +115,7 @@ class MacTest(unittest.TestCase):
         self.temporary = self.folder / "temporary"
         self.temporary.mkdir()
         patches = [
-            mock.patch.dict(os.environ, {"TMPDIR": str(self.temporary)}),
+            mock.patch.dict(os.environ, {"TMPDIR": str(self.temporary), "GITHUB_ACTIONS": ""}),
             mock.patch.object(tempfile, "tempdir", str(self.temporary)),
         ]
         for patch in patches:
